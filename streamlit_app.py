@@ -1,9 +1,11 @@
 import base64
 from html import escape
+from io import BytesIO
 from pathlib import Path
 
 import streamlit as st
 import streamlit.components.v1 as components
+from PIL import Image
 
 
 APP_TITLE = "MBTI"
@@ -12,6 +14,8 @@ TOTAL_QUESTIONS = 12
 TYPE_AXIS_PAIRS = [("S", "T"), ("V", "N"), ("I", "A"), ("R", "P")]
 FIGURE_DIR = Path(__file__).resolve().parent / "assets" / "figures"
 LOGO_DIR = Path(__file__).resolve().parent / "assets" / "logos"
+STYLE_DIR = Path(__file__).resolve().parent / "styles"
+HERO_IMAGE = FIGURE_DIR.parent / "still-life.webp"
 
 
 TYPE_IMAGE_FILES = {
@@ -507,1998 +511,53 @@ def progress_bar_markup(progress: float, state_key: str) -> str:
     st.session_state[state_key] = target
 
     return (
-        '<div class="progress-track">'
-        f'<div class="progress-fill" style="--progress-start: {start:.1f}%; --progress-target: {target:.1f}%;"></div>'
+        '<div class="progress-track" role="progressbar" aria-label="진행률" '
+        f'aria-valuemin="0" aria-valuemax="100" aria-valuenow="{target:.1f}">'
+        f'<div class="progress-fill" style="--progress-start:{start / 100:.4f}; '
+        f'--progress-target:{target / 100:.4f};"></div>'
         "</div>"
     )
 
 
 def inject_css() -> None:
-    st.markdown(
-        """
-        <style>
-        @import url("https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700;800;900&family=Space+Grotesk:wght@400;500;600;700&display=swap");
-
-        :root {
-            color-scheme: dark;
-            --ink: #f6fbff;
-            --muted: rgba(223, 232, 246, 0.68);
-            --quiet: rgba(223, 232, 246, 0.46);
-            --panel: rgba(13, 20, 37, 0.72);
-            --panel-strong: rgba(18, 27, 48, 0.92);
-            --line: rgba(255, 255, 255, 0.11);
-            --cyan: #6ee7ff;
-            --blue: #4f8cff;
-            --violet: #a78bfa;
-            --lime: #b9f66a;
-            --shadow: rgba(0, 0, 0, 0.44);
-        }
-
-        .stApp {
-            background:
-                radial-gradient(circle at 12% -8%, rgba(79, 140, 255, 0.22), transparent 34%),
-                radial-gradient(circle at 88% 8%, rgba(167, 139, 250, 0.18), transparent 34%),
-                linear-gradient(180deg, #060912 0%, #091120 42%, #101827 100%);
-            color: var(--ink);
-            font-family: "Space Grotesk", "Noto Sans KR", -apple-system,
-                BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
-        }
-
-        .main .block-container {
-            max-width: 1180px;
-            padding-top: 0.45rem;
-            padding-bottom: 2.2rem;
-        }
-
-        header[data-testid="stHeader"] {
-            background: transparent;
-        }
-
-        div[data-testid="stToolbar"],
-        div[data-testid="stDecoration"] {
-            visibility: hidden;
-            height: 0;
-        }
-
-        h1, h2, h3, p {
-            letter-spacing: 0;
-        }
-
-        .home-wrap {
-            position: relative;
-            min-height: 820px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            overflow: hidden;
-            isolation: isolate;
-            border-radius: 0;
-            margin: -2rem calc(50% - 50vw) 0 calc(50% - 50vw);
-            padding: 7rem 2rem 8.5rem;
-            background:
-                radial-gradient(circle at 50% 50%, rgba(110, 231, 255, 0.16), transparent 28%),
-                radial-gradient(circle at 30% 32%, rgba(79, 140, 255, 0.2), transparent 36%),
-                radial-gradient(circle at 74% 28%, rgba(167, 139, 250, 0.18), transparent 35%),
-                linear-gradient(180deg, #060912 0%, #081120 48%, #0b1424 100%);
-        }
-
-        .home-wrap::before {
-            content: "";
-            position: absolute;
-            inset: -16% -18%;
-            z-index: 0;
-            background:
-                conic-gradient(from 138deg at 50% 50%, transparent 0deg, rgba(110, 231, 255, 0.2) 54deg, transparent 116deg, rgba(167, 139, 250, 0.18) 174deg, transparent 236deg, rgba(185, 246, 106, 0.12) 296deg, transparent 360deg);
-            filter: blur(46px);
-            opacity: 0.74;
-            animation: slow-spin 24s linear infinite;
-        }
-
-        .home-wrap::after {
-            content: "";
-            position: absolute;
-            inset: 0;
-            z-index: 0;
-            pointer-events: none;
-            background:
-                linear-gradient(rgba(255,255,255,0.045) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px);
-            background-size: 54px 54px;
-            mask-image: linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.46) 18%, rgba(0,0,0,0.28) 72%, transparent 100%);
-            -webkit-mask-image: linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.46) 18%, rgba(0,0,0,0.28) 72%, transparent 100%);
-        }
-
-        .home-visual {
-            position: absolute;
-            inset: 0;
-            z-index: 1;
-            pointer-events: none;
-        }
-
-        .orbital-frame {
-            position: absolute;
-            left: 50%;
-            top: 49%;
-            width: min(78vw, 920px);
-            aspect-ratio: 1 / 0.46;
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            border-radius: 999px;
-            transform: translate(-50%, -50%) rotate(-7deg);
-            box-shadow:
-                inset 0 0 80px rgba(110, 231, 255, 0.04),
-                0 0 120px rgba(79, 140, 255, 0.08);
-        }
-
-        .orbital-frame.secondary {
-            width: min(90vw, 1080px);
-            transform: translate(-50%, -50%) rotate(9deg);
-            opacity: 0.48;
-        }
-
-        .data-ribbon {
-            position: absolute;
-            left: 50%;
-            top: 50%;
-            width: min(90vw, 1080px);
-            height: 1px;
-            transform: translate(-50%, -50%) rotate(-18deg);
-            background: linear-gradient(90deg, transparent, rgba(110, 231, 255, 0.58), rgba(167, 139, 250, 0.44), transparent);
-            box-shadow: 0 0 42px rgba(110, 231, 255, 0.28);
-        }
-
-        .data-ribbon.alt {
-            transform: translate(-50%, -50%) rotate(18deg);
-            opacity: 0.52;
-        }
-
-        .signal-node {
-            position: absolute;
-            border-radius: 999px;
-            background:
-                radial-gradient(circle at 34% 28%, rgba(255,255,255,0.95), rgba(255,255,255,0.14) 34%, transparent 62%),
-                linear-gradient(135deg, rgba(110,231,255,0.28), rgba(167,139,250,0.16));
-            border: 1px solid rgba(255, 255, 255, 0.16);
-            box-shadow:
-                0 0 34px rgba(110, 231, 255, 0.18),
-                inset 0 1px 0 rgba(255,255,255,0.18);
-            backdrop-filter: blur(18px);
-            -webkit-backdrop-filter: blur(18px);
-            animation: drift 8s ease-in-out infinite;
-        }
-
-        .node-a { width: 84px; height: 84px; left: 12%; top: 22%; animation-delay: -1s; }
-        .node-b { width: 118px; height: 118px; right: 11%; top: 18%; animation-delay: -3.8s; }
-        .node-c { width: 64px; height: 64px; left: 21%; bottom: 18%; animation-delay: -2.4s; }
-        .node-d { width: 92px; height: 92px; right: 23%; bottom: 15%; animation-delay: -5.2s; }
-
-        .mesh-chip {
-            position: absolute;
-            width: 220px;
-            height: 132px;
-            border-radius: 28px;
-            border: 1px solid rgba(255,255,255,0.1);
-            background:
-                linear-gradient(135deg, rgba(255,255,255,0.1), rgba(255,255,255,0.02)),
-                repeating-linear-gradient(90deg, rgba(255,255,255,0.06) 0 1px, transparent 1px 18px);
-            box-shadow: 0 34px 80px rgba(0, 0, 0, 0.32);
-            transform: rotate(-10deg);
-            opacity: 0.54;
-        }
-
-        .chip-left { left: 8%; bottom: 31%; }
-        .chip-right { right: 8%; bottom: 32%; transform: rotate(11deg); }
-
-        @keyframes slow-spin {
-            to { transform: rotate(360deg); }
-        }
-
-        @keyframes drift {
-            0%, 100% { transform: translate3d(0, 0, 0); }
-            50% { transform: translate3d(0, -18px, 0); }
-        }
-
-        .home-inner {
-            position: relative;
-            z-index: 3;
-            width: min(100%, 1120px);
-            margin: 0 auto;
-            text-align: center;
-        }
-
-        .home-title {
-            width: 100%;
-            margin: 0 auto;
-            color: transparent;
-            background: linear-gradient(180deg, #ffffff 0%, #bdefff 42%, #6fa8ff 76%, #a78bfa 100%);
-            -webkit-background-clip: text;
-            background-clip: text;
-            text-align: center;
-            font-family: "Space Grotesk", "Noto Sans KR", -apple-system,
-                BlinkMacSystemFont, sans-serif;
-            font-size: clamp(5.3rem, 15vw, 13.4rem);
-            line-height: 0.82;
-            font-weight: 700;
-            letter-spacing: -0.045em;
-            filter: drop-shadow(0 34px 76px rgba(79, 140, 255, 0.24));
-        }
-
-        .home-subtitle {
-            width: 100%;
-            max-width: calc(100vw - 2.5rem);
-            margin: 1.9rem auto 0;
-            color: rgba(246, 251, 255, 0.92);
-            text-align: center;
-            font-family: "Space Grotesk", "Noto Sans KR", -apple-system,
-                BlinkMacSystemFont, sans-serif;
-            font-size: clamp(1.25rem, 3.2vw, 3rem);
-            line-height: 1.02;
-            font-weight: 600;
-            letter-spacing: -0.025em;
-            white-space: nowrap;
-        }
-
-        .home-copy {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            width: 100%;
-            max-width: 780px;
-            margin: 2rem auto 0;
-            color: rgba(223, 232, 246, 0.68);
-            font-family: "Noto Sans KR", -apple-system, BlinkMacSystemFont,
-                "Apple SD Gothic Neo", sans-serif;
-            font-size: clamp(1.05rem, 2vw, 1.28rem);
-            line-height: 1.65;
-            font-weight: 300;
-            text-align: center;
-        }
-
-        .home-copy span {
-            display: block;
-            width: 100%;
-            text-align: center;
-        }
-
-        .home-motto {
-            width: 100%;
-            max-width: 720px;
-            margin: -5.6rem auto 1.45rem;
-            position: relative;
-            z-index: 5;
-            color: rgba(246, 251, 255, 0.84);
-            font-family: "Noto Sans KR", -apple-system, BlinkMacSystemFont,
-                "Apple SD Gothic Neo", sans-serif;
-            font-size: clamp(1.18rem, 2.35vw, 1.68rem);
-            line-height: 1.5;
-            font-weight: 300;
-            text-align: center;
-        }
-
-        .start-zone {
-            max-width: min(540px, calc(100vw - 2rem));
-            margin: 0 auto 5rem;
-            position: relative;
-            z-index: 5;
-        }
-
-        .app-footer {
-            width: min(100%, 1760px);
-            margin: 1.35rem auto 0;
-            padding: 1.5rem clamp(1rem, 4vw, 2.5rem) 0;
-            display: grid;
-            grid-template-columns: minmax(150px, 1fr) minmax(260px, 520px) minmax(150px, 1fr);
-            align-items: end;
-            gap: clamp(0.8rem, 3vw, 2.5rem);
-            color: rgba(223, 232, 246, 0.62);
-            font-family: "Noto Sans KR", "Space Grotesk", -apple-system,
-                BlinkMacSystemFont, sans-serif;
-        }
-
-        .footer-center {
-            width: 100%;
-            justify-self: center;
-            text-align: center;
-        }
-
-        .footer-credit {
-            color: rgba(246, 251, 255, 0.78);
-            font-family: "Space Grotesk", "Noto Sans KR", -apple-system,
-                BlinkMacSystemFont, sans-serif;
-            font-size: 0.96rem;
-            font-weight: 600;
-            letter-spacing: 0;
-        }
-
-        .footer-logo-slot {
-            display: flex;
-            align-items: flex-end;
-            min-height: 1px;
-        }
-
-        .footer-logo-slot.left {
-            justify-content: flex-start;
-        }
-
-        .footer-logo-slot.right {
-            justify-content: flex-end;
-        }
-
-        .footer-corner-logo {
-            display: block;
-            height: auto;
-            object-fit: contain;
-            opacity: 0.9;
-            filter: drop-shadow(0 14px 30px rgba(0, 0, 0, 0.16));
-        }
-
-        .footer-corner-logo.signature {
-            width: clamp(160px, 19vw, 270px);
-        }
-
-        .footer-corner-logo.slogan {
-            width: clamp(150px, 18vw, 260px);
-        }
-
-        .footer-school {
-            margin-top: 0.55rem;
-            color: rgba(223, 232, 246, 0.7);
-            font-size: 0.94rem;
-            font-weight: 500;
-        }
-
-        .footer-motto {
-            margin-top: 0.28rem;
-            color: rgba(223, 232, 246, 0.48);
-            font-size: 0.9rem;
-            font-weight: 300;
-        }
-
-        .theme-toggle-row {
-            max-width: 1180px;
-            margin: 0 auto 0.9rem;
-            display: flex;
-            justify-content: flex-end;
-        }
-
-        .theme-toggle-row .stButton {
-            width: min(190px, 46vw);
-        }
-
-        .theme-toggle-row .stButton > button {
-            min-height: 2.7rem !important;
-            border-radius: 999px !important;
-            font-size: 0.88rem !important;
-            font-weight: 760 !important;
-            box-shadow: 0 16px 38px rgba(0, 0, 0, 0.18) !important;
-        }
-
-        .experience-shell {
-            padding: 1.2rem 0 0;
-            color: var(--ink);
-        }
-
-        .topbar {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 1rem;
-            margin-bottom: 1.45rem;
-            padding: 0.72rem 1rem;
-            border-radius: 999px;
-            color: rgba(246, 251, 255, 0.86);
-            background: rgba(9, 16, 32, 0.58);
-            border: 1px solid var(--line);
-            box-shadow: 0 24px 70px rgba(0, 0, 0, 0.24);
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
-            font-size: 0.95rem;
-            font-weight: 650;
-        }
-
-        .brand-mark {
-            display: flex;
-            align-items: center;
-            gap: 0.65rem;
-            min-width: 0;
-        }
-
-        .brand-text {
-            min-width: 0;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-        }
-
-        .brand-dot {
-            width: 2rem;
-            height: 2rem;
-            display: grid;
-            place-items: center;
-            border-radius: 50%;
-            color: #06111f;
-            background: linear-gradient(135deg, var(--cyan), var(--lime));
-            font-weight: 850;
-            box-shadow: 0 0 24px rgba(110, 231, 255, 0.24);
-        }
-
-        .progress-text {
-            color: var(--muted);
-            font-weight: 600;
-        }
-
-        .question-stage {
-            text-align: center;
-            margin: 0 auto 2.6rem;
-            max-width: 860px;
-        }
-
-        .quiz-shell .question-stage {
-            margin-bottom: 1.2rem;
-        }
-
-        .progress-track {
-            height: 8px;
-            max-width: 520px;
-            margin: 0 auto 1.35rem;
-            border-radius: 999px;
-            background: rgba(255, 255, 255, 0.08);
-            overflow: hidden;
-            box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06);
-        }
-
-        .progress-fill {
-            position: relative;
-            height: 100%;
-            width: var(--progress-target, 0%);
-            border-radius: inherit;
-            background: linear-gradient(90deg, var(--cyan), var(--blue), var(--violet));
-            box-shadow: 0 0 26px rgba(110, 231, 255, 0.38);
-            overflow: hidden;
-            animation: progress-fill-grow 1.35s cubic-bezier(0.16, 1, 0.3, 1) both;
-            will-change: width, filter;
-        }
-
-        .progress-fill::after {
-            content: "";
-            position: absolute;
-            inset: 0;
-            background: linear-gradient(
-                90deg,
-                transparent 0%,
-                rgba(255, 255, 255, 0.36) 46%,
-                transparent 78%
-            );
-            transform: translateX(-120%);
-            animation: progress-sheen 1.8s ease-in-out infinite;
-            opacity: 0.72;
-        }
-
-        @keyframes progress-sheen {
-            0% { transform: translateX(-120%); }
-            58%, 100% { transform: translateX(120%); }
-        }
-
-        @keyframes progress-fill-grow {
-            from {
-                width: var(--progress-start, 0%);
-                filter: saturate(0.92) brightness(0.94);
-            }
-            68% {
-                filter: saturate(1.14) brightness(1.08);
-            }
-            to {
-                width: var(--progress-target, 0%);
-                filter: saturate(1) brightness(1);
-            }
-        }
-
-        .question-number {
-            color: var(--quiet);
-            font-size: 1rem;
-            font-weight: 700;
-            margin-bottom: 0.8rem;
-        }
-
-        .quiz-shell .question-number {
-            margin-bottom: 0.42rem;
-        }
-
-        .question-title {
-            color: var(--ink);
-            font-size: clamp(2.4rem, 6vw, 4.7rem);
-            line-height: 1.05;
-            font-weight: 820;
-            margin: 0 auto;
-        }
-
-        .quiz-shell .question-title {
-            font-size: clamp(2.15rem, 5.2vw, 4.1rem);
-        }
-
-        .choice-grid {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 1.1rem;
-            margin: 0 auto;
-            max-width: 980px;
-        }
-
-        .choice-card {
-            min-height: 240px;
-            padding: 2rem;
-            border-radius: 26px;
-            background: var(--panel);
-            border: 1px solid var(--line);
-            box-shadow: 0 22px 54px var(--shadow);
-            transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
-        }
-
-        .choice-card.selected {
-            border-color: rgba(110, 231, 255, 0.42);
-            box-shadow: 0 26px 64px rgba(79, 140, 255, 0.22);
-            background:
-                radial-gradient(circle at top right, rgba(110,231,255,0.18), transparent 38%),
-                var(--panel-strong);
-        }
-
-        .choice-code {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 3.1rem;
-            height: 3.1rem;
-            margin-bottom: 1.2rem;
-            border-radius: 50%;
-            background: rgba(255,255,255,0.08);
-            color: var(--ink);
-            font-size: 1.2rem;
-            font-weight: 820;
-        }
-
-        .choice-card.selected .choice-code {
-            background: linear-gradient(135deg, var(--cyan), var(--blue));
-            color: #06111f;
-        }
-
-        .choice-title {
-            margin-bottom: 0.8rem;
-            color: var(--ink);
-            font-size: clamp(1.45rem, 3vw, 2.1rem);
-            line-height: 1.16;
-            font-weight: 760;
-        }
-
-        .choice-body {
-            color: var(--muted);
-            font-size: 1.02rem;
-            line-height: 1.62;
-            font-weight: 500;
-        }
-
-        .endpoint-grid {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 1rem;
-            max-width: 980px;
-            margin: 0 auto 1.1rem;
-        }
-
-        .endpoint-card {
-            min-height: 178px;
-            padding: 1.55rem;
-            border-radius: 28px;
-            background:
-                linear-gradient(180deg, rgba(255,255,255,0.085), rgba(255,255,255,0.035)),
-                rgba(12, 19, 35, 0.74);
-            border: 1px solid var(--line);
-            box-shadow: 0 24px 70px rgba(0, 0, 0, 0.3);
-            backdrop-filter: blur(18px);
-            -webkit-backdrop-filter: blur(18px);
-        }
-
-        .quiz-shell .endpoint-card {
-            min-height: 146px;
-            padding: 1.15rem;
-            border-radius: 22px;
-        }
-
-        .endpoint-card.right {
-            background:
-                radial-gradient(circle at 96% 0%, rgba(167, 139, 250, 0.18), transparent 42%),
-                linear-gradient(180deg, rgba(255,255,255,0.085), rgba(255,255,255,0.035)),
-                rgba(12, 19, 35, 0.74);
-        }
-
-        .endpoint-topline {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 0.8rem;
-            margin-bottom: 0.9rem;
-        }
-
-        .quiz-shell .endpoint-topline {
-            margin-bottom: 0.55rem;
-        }
-
-        .endpoint-code {
-            display: inline-grid;
-            place-items: center;
-            width: 2.8rem;
-            height: 2.8rem;
-            border-radius: 50%;
-            background: rgba(255,255,255,0.08);
-            color: var(--ink);
-            font-size: 1.1rem;
-            font-weight: 840;
-        }
-
-        .quiz-shell .endpoint-code {
-            width: 2.35rem;
-            height: 2.35rem;
-        }
-
-        .endpoint-side {
-            color: var(--quiet);
-            font-size: 0.88rem;
-            font-weight: 760;
-        }
-
-        .endpoint-title {
-            color: var(--ink);
-            font-size: clamp(1.25rem, 2.4vw, 1.75rem);
-            line-height: 1.18;
-            font-weight: 820;
-            margin-bottom: 0.55rem;
-        }
-
-        .quiz-shell .endpoint-title {
-            margin-bottom: 0.35rem;
-        }
-
-        .endpoint-body {
-            color: var(--muted);
-            font-size: 0.98rem;
-            line-height: 1.58;
-            font-weight: 500;
-        }
-
-        .likert-guide {
-            max-width: 980px;
-            margin: 0 auto 0.8rem;
-            display: flex;
-            justify-content: space-between;
-            gap: 1rem;
-            color: var(--quiet);
-            font-size: 0.92rem;
-            font-weight: 700;
-        }
-
-        .quiz-shell .likert-guide {
-            margin-bottom: 0.5rem;
-        }
-
-        .likert-selected {
-            max-width: 980px;
-            margin: 0.85rem auto 0;
-            padding: 0.9rem 1rem;
-            border-radius: 18px;
-            background: rgba(110, 231, 255, 0.1);
-            border: 1px solid rgba(110, 231, 255, 0.16);
-            color: #c9f6ff;
-            text-align: center;
-            font-size: 0.98rem;
-            font-weight: 720;
-        }
-
-        .quiz-shell .likert-selected {
-            margin-top: 0.55rem;
-            padding: 0.72rem 1rem;
-        }
-
-        .nav-row {
-            max-width: 980px;
-            margin: 1.8rem auto 0;
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 0.8rem;
-        }
-
-        .quiz-shell .nav-row {
-            margin-top: 1rem;
-        }
-
-        .result-wrap {
-            text-align: center;
-        }
-
-        .result-hero {
-            width: min(100%, 840px);
-            margin: 1.5rem auto 1.8rem;
-            text-align: center;
-        }
-
-        .result-title {
-            margin: 0 auto 0.8rem;
-            color: var(--ink);
-            font-size: clamp(2.4rem, 7vw, 5.4rem);
-            line-height: 1;
-            font-weight: 840;
-            text-align: center;
-        }
-
-        .result-copy {
-            max-width: 620px;
-            margin: 0 auto 1.5rem;
-            color: var(--muted);
-            font-size: 1.08rem;
-            line-height: 1.68;
-            font-weight: 520;
-            text-align: center !important;
-        }
-
-        .result-copy span {
-            display: block;
-        }
-
-        .result-copy span + span {
-            margin-top: 0.12rem;
-        }
-
-        .score-grid {
-            display: grid;
-            grid-template-columns: repeat(4, minmax(0, 1fr));
-            gap: 0.9rem;
-            margin: 1.8rem auto;
-            max-width: 980px;
-        }
-
-        .score-card {
-            padding: 1.2rem;
-            border-radius: 22px;
-            background: var(--panel);
-            border: 1px solid var(--line);
-            box-shadow: 0 18px 50px rgba(0, 0, 0, 0.24);
-            text-align: left;
-        }
-
-        .score-label {
-            display: flex;
-            justify-content: space-between;
-            color: var(--ink);
-            font-size: 0.95rem;
-            font-weight: 760;
-            margin-bottom: 0.8rem;
-        }
-
-        .score-track {
-            height: 10px;
-            border-radius: 999px;
-            background: rgba(255,255,255,0.08);
-            overflow: hidden;
-        }
-
-        .score-fill {
-            height: 100%;
-            border-radius: inherit;
-            background: linear-gradient(90deg, var(--cyan), var(--blue), var(--violet));
-        }
-
-        .axis-guide-section {
-            max-width: 980px;
-            margin: 2.4rem auto 2rem;
-            text-align: left;
-        }
-
-        .axis-guide-title {
-            margin: 0 0 0.35rem;
-            color: var(--ink);
-            font-size: clamp(1.65rem, 3.2vw, 2.45rem);
-            line-height: 1.12;
-            font-weight: 840;
-            text-align: center;
-        }
-
-        .axis-guide-copy {
-            max-width: 620px;
-            margin: 0 auto 1.4rem;
-            color: var(--muted);
-            font-size: 1rem;
-            line-height: 1.58;
-            font-weight: 420;
-            text-align: center;
-        }
-
-        .axis-guide-grid {
-            display: grid;
-            grid-template-columns: repeat(4, minmax(0, 1fr));
-            gap: 0.9rem;
-        }
-
-        .axis-guide-card {
-            min-height: 190px;
-            padding: 1.15rem;
-            border-radius: 22px;
-            background:
-                linear-gradient(180deg, rgba(255,255,255,0.075), rgba(255,255,255,0.032));
-            border: 1px solid var(--line);
-            box-shadow: 0 18px 50px rgba(0, 0, 0, 0.22);
-            position: relative;
-            overflow: hidden;
-        }
-
-        .axis-guide-card.active {
-            border-color: rgba(110, 231, 255, 0.32);
-            background:
-                radial-gradient(circle at 90% 0%, rgba(110, 231, 255, 0.18), transparent 34%),
-                linear-gradient(180deg, rgba(255,255,255,0.1), rgba(255,255,255,0.04));
-            box-shadow: 0 22px 60px rgba(79, 140, 255, 0.18);
-        }
-
-        .axis-guide-top {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 0.7rem;
-            margin-bottom: 0.9rem;
-        }
-
-        .axis-guide-code {
-            display: inline-grid;
-            place-items: center;
-            width: 2.7rem;
-            height: 2.7rem;
-            border-radius: 50%;
-            background: rgba(255,255,255,0.08);
-            color: var(--ink);
-            font-family: "Space Grotesk", "Noto Sans KR", sans-serif;
-            font-size: 1.1rem;
-            font-weight: 850;
-        }
-
-        .axis-guide-card.active .axis-guide-code {
-            background: linear-gradient(135deg, var(--cyan), var(--lime));
-            color: #06111f;
-            box-shadow: 0 10px 26px rgba(110, 231, 255, 0.22);
-        }
-
-        .axis-guide-badge {
-            color: var(--cyan);
-            font-size: 0.78rem;
-            font-weight: 760;
-            opacity: 0;
-        }
-
-        .axis-guide-card.active .axis-guide-badge {
-            opacity: 1;
-        }
-
-        .axis-guide-name {
-            color: var(--ink);
-            font-size: 1.05rem;
-            line-height: 1.2;
-            font-weight: 820;
-            margin-bottom: 0.25rem;
-        }
-
-        .axis-guide-label {
-            color: var(--cyan);
-            font-size: 0.9rem;
-            font-weight: 720;
-            margin-bottom: 0.65rem;
-        }
-
-        .axis-guide-desc {
-            color: var(--muted);
-            font-size: 0.92rem;
-            line-height: 1.55;
-            font-weight: 430;
-        }
-
-        .percent-section,
-        .type-detail-section {
-            max-width: 980px;
-            margin: 2.4rem auto 2rem;
-            text-align: left;
-        }
-
-        .percent-title,
-        .type-detail-title {
-            margin: 0 0 0.35rem;
-            color: var(--ink);
-            font-size: clamp(1.65rem, 3.2vw, 2.45rem);
-            line-height: 1.12;
-            font-weight: 840;
-            text-align: center;
-        }
-
-        .percent-copy,
-        .type-detail-copy {
-            max-width: 650px;
-            margin: 0 auto 1.4rem;
-            color: var(--muted);
-            font-size: 1rem;
-            line-height: 1.58;
-            font-weight: 420;
-            text-align: center;
-        }
-
-        .percent-grid {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 0.9rem;
-        }
-
-        .percent-card,
-        .type-detail-card {
-            border-radius: 22px;
-            background:
-                linear-gradient(180deg, rgba(255,255,255,0.075), rgba(255,255,255,0.032));
-            border: 1px solid var(--line);
-            box-shadow: 0 18px 50px rgba(0, 0, 0, 0.22);
-        }
-
-        .percent-card {
-            padding: 1.15rem;
-        }
-
-        .percent-card-title {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 0.7rem;
-            margin-bottom: 0.85rem;
-            color: var(--ink);
-            font-size: 1.02rem;
-            font-weight: 820;
-        }
-
-        .percent-winner {
-            color: var(--cyan);
-            font-size: 0.86rem;
-            font-weight: 780;
-            white-space: nowrap;
-        }
-
-        .percent-row {
-            margin-top: 0.8rem;
-        }
-
-        .percent-row-top {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 0.7rem;
-            margin-bottom: 0.42rem;
-            color: var(--muted);
-            font-size: 0.92rem;
-            font-weight: 720;
-        }
-
-        .percent-letter {
-            color: var(--ink);
-            font-weight: 860;
-        }
-
-        .percent-track {
-            height: 11px;
-            overflow: hidden;
-            border-radius: 999px;
-            background: rgba(255,255,255,0.08);
-            box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06);
-        }
-
-        .percent-fill {
-            height: 100%;
-            border-radius: inherit;
-            background: linear-gradient(90deg, var(--cyan), var(--blue), var(--violet));
-            box-shadow: 0 0 22px rgba(110, 231, 255, 0.28);
-        }
-
-        .type-detail-grid {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 0.9rem;
-        }
-
-        .type-detail-card {
-            min-height: 255px;
-            padding: 1.2rem;
-            position: relative;
-            overflow: hidden;
-        }
-
-        .type-detail-card.active {
-            border-color: rgba(110, 231, 255, 0.34);
-            background:
-                radial-gradient(circle at 92% 0%, rgba(110, 231, 255, 0.18), transparent 34%),
-                linear-gradient(180deg, rgba(255,255,255,0.1), rgba(255,255,255,0.04));
-            box-shadow: 0 24px 64px rgba(79, 140, 255, 0.2);
-        }
-
-        .type-detail-top {
-            display: flex;
-            align-items: flex-start;
-            justify-content: space-between;
-            gap: 0.8rem;
-            margin-bottom: 0.7rem;
-        }
-
-        .type-detail-code {
-            color: var(--ink);
-            font-family: "Space Grotesk", "Noto Sans KR", sans-serif;
-            font-size: 1.28rem;
-            line-height: 1;
-            font-weight: 860;
-        }
-
-        .type-detail-badge {
-            color: var(--cyan);
-            font-size: 0.78rem;
-            font-weight: 800;
-            white-space: nowrap;
-        }
-
-        .type-detail-person {
-            color: var(--cyan);
-            font-size: 1rem;
-            line-height: 1.28;
-            font-weight: 780;
-            margin-bottom: 0.55rem;
-        }
-
-        .type-detail-desc {
-            color: var(--muted);
-            font-size: 0.95rem;
-            line-height: 1.58;
-            font-weight: 430;
-            margin-bottom: 0.9rem;
-        }
-
-        .type-detail-meta {
-            display: grid;
-            gap: 0.55rem;
-            padding-top: 0.85rem;
-            border-top: 1px solid rgba(255,255,255,0.08);
-        }
-
-        .type-detail-meta-item {
-            color: var(--muted);
-            font-size: 0.9rem;
-            line-height: 1.48;
-            font-weight: 430;
-        }
-
-        .type-detail-meta-item strong {
-            color: var(--ink);
-            font-weight: 800;
-        }
-
-        .personality-section {
-            max-width: 1120px;
-            margin: 3.4rem auto 2.2rem;
-            color: var(--ink);
-        }
-
-        .personality-heading {
-            display: flex;
-            align-items: center;
-            gap: 0.9rem;
-            margin-bottom: 1.25rem;
-        }
-
-        .personality-number {
-            width: 3.1rem;
-            height: 3.1rem;
-            display: grid;
-            place-items: center;
-            flex: 0 0 auto;
-            border-radius: 50%;
-            border: 2px solid #e5ad29;
-            color: var(--ink);
-            background: rgba(255,255,255,0.05);
-            font-family: "Space Grotesk", "Noto Sans KR", sans-serif;
-            font-size: 1.25rem;
-            font-weight: 860;
-        }
-
-        .personality-title {
-            margin: 0;
-            color: var(--ink);
-            font-size: clamp(1.75rem, 3.2vw, 2.8rem);
-            line-height: 1.08;
-            font-weight: 860;
-        }
-
-        .personality-layout {
-            display: grid;
-            grid-template-columns: minmax(0, 1.5fr) minmax(290px, 0.7fr);
-            gap: 1.2rem;
-            align-items: stretch;
-            padding: 1.4rem;
-            border-radius: 28px;
-            background: rgba(255,255,255,0.06);
-            border: 1px solid var(--line);
-            box-shadow: 0 24px 76px rgba(0,0,0,0.26);
-        }
-
-        .trait-panel {
-            display: grid;
-            gap: 1.45rem;
-            padding: 1.3rem;
-            border-radius: 22px;
-            background: rgba(255,255,255,0.05);
-        }
-
-        .trait-row {
-            --axis-color: var(--cyan);
-        }
-
-        .trait-value {
-            margin-bottom: 0.48rem;
-            color: var(--axis-color);
-            text-align: center;
-            font-size: 1.16rem;
-            font-weight: 860;
-        }
-
-        .trait-value strong {
-            color: var(--ink);
-            font-weight: 860;
-        }
-
-        .trait-track {
-            position: relative;
-            height: 13px;
-            border-radius: 999px;
-            background: var(--axis-color);
-            box-shadow: inset 0 0 0 1px rgba(255,255,255,0.24);
-        }
-
-        .trait-knob {
-            position: absolute;
-            top: 50%;
-            left: var(--knob-left);
-            width: 1.45rem;
-            height: 1.45rem;
-            border-radius: 50%;
-            border: 4px solid #ffffff;
-            background: var(--axis-color);
-            transform: translate(-50%, -50%);
-            box-shadow: 0 10px 24px rgba(0,0,0,0.22);
-        }
-
-        .trait-labels {
-            display: flex;
-            justify-content: space-between;
-            gap: 0.9rem;
-            margin-top: 0.5rem;
-            color: var(--muted);
-            font-size: 0.93rem;
-            font-weight: 720;
-        }
-
-        .trait-summary {
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            gap: 0.9rem;
-            padding: 1.35rem;
-            border-radius: 22px;
-            background: rgba(255,255,255,0.08);
-            text-align: left;
-        }
-
-        .trait-summary-kicker {
-            color: var(--muted);
-            font-size: 0.9rem;
-            font-weight: 720;
-        }
-
-        .trait-summary-title {
-            color: var(--ink);
-            font-size: 1.65rem;
-            line-height: 1.14;
-            font-weight: 860;
-        }
-
-        .trait-summary-code {
-            color: #e5ad29;
-            font-size: 1.06rem;
-            font-weight: 840;
-        }
-
-        .trait-summary-image {
-            width: 145px;
-            height: 145px;
-            border-radius: 20px;
-            object-fit: cover;
-            object-position: center top;
-            background: rgba(255,255,255,0.08);
-            border: 1px solid var(--line);
-        }
-
-        .trait-summary-desc {
-            color: var(--muted);
-            font-size: 1rem;
-            line-height: 1.62;
-            font-weight: 430;
-        }
-
-        .manual-trait-list {
-            display: grid;
-            gap: 0.85rem;
-        }
-
-        .manual-trait-item {
-            padding: 1rem;
-            border-radius: 18px;
-            background: rgba(255,255,255,0.06);
-            border: 1px solid rgba(255,255,255,0.08);
-        }
-
-        .manual-trait-name {
-            color: var(--ink);
-            font-size: 1.06rem;
-            line-height: 1.22;
-            font-weight: 840;
-            margin-bottom: 0.35rem;
-        }
-
-        .manual-trait-name span {
-            color: #e5ad29;
-        }
-
-        .manual-trait-desc {
-            color: var(--muted);
-            font-size: 0.94rem;
-            line-height: 1.55;
-            font-weight: 430;
-        }
-
-        .story-copy {
-            max-width: 1000px;
-            margin: 1.8rem auto 0;
-            color: rgba(223, 232, 246, 0.78);
-            font-size: clamp(1.02rem, 1.65vw, 1.2rem);
-            line-height: 1.82;
-            font-weight: 430;
-        }
-
-        .story-copy p {
-            margin: 0 0 1.05rem;
-            color: inherit;
-        }
-
-        .manual-stage {
-            text-align: center;
-            max-width: 980px;
-            margin: 0 auto 1rem;
-        }
-
-        .manual-title {
-            color: var(--ink);
-            font-size: clamp(2.4rem, 6.8vw, 5rem);
-            line-height: 1.04;
-            font-weight: 840;
-            margin: 0;
-        }
-
-        .manual-copy {
-            max-width: 680px;
-            margin: 0.65rem auto 1rem;
-            color: var(--muted);
-            font-size: 1.05rem;
-            line-height: 1.62;
-            font-weight: 460;
-            text-align: center !important;
-        }
-
-        .manual-code-row {
-            display: grid;
-            grid-template-columns: repeat(4, minmax(0, 1fr));
-            gap: 0.8rem;
-            max-width: 520px;
-            margin: 0 auto;
-        }
-
-        .manual-code-slot {
-            min-height: 4.25rem;
-            display: grid;
-            place-items: center;
-            border-radius: 24px;
-            border: 1px solid var(--line);
-            background:
-                linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.03)),
-                rgba(12, 19, 35, 0.7);
-            color: rgba(223, 232, 246, 0.38);
-            font-family: "Space Grotesk", "Noto Sans KR", sans-serif;
-            font-size: 2rem;
-            font-weight: 860;
-            box-shadow: 0 18px 50px rgba(0, 0, 0, 0.22);
-        }
-
-        .manual-code-slot.filled {
-            color: #06111f;
-            background:
-                radial-gradient(circle at 18% 18%, rgba(255,255,255,0.34), transparent 32%),
-                linear-gradient(135deg, var(--cyan), var(--blue), var(--violet));
-            border-color: rgba(210, 250, 255, 0.42);
-            box-shadow: 0 22px 60px rgba(79, 140, 255, 0.28);
-        }
-
-        .manual-grid {
-            display: grid;
-            grid-template-columns: repeat(4, minmax(0, 1fr));
-            gap: 0.9rem;
-            max-width: 980px;
-            margin: 0 auto 1.6rem;
-        }
-
-        .manual-card-spacer {
-            height: 0.65rem;
-        }
-
-        .manual-card {
-            min-height: 178px;
-            padding: 1rem;
-            border-radius: 24px;
-            background:
-                linear-gradient(180deg, rgba(255,255,255,0.075), rgba(255,255,255,0.032)),
-                rgba(12, 19, 35, 0.7);
-            border: 1px solid var(--line);
-            box-shadow: 0 18px 50px rgba(0, 0, 0, 0.22);
-            text-align: left;
-        }
-
-        .manual-card.active {
-            border-color: rgba(110, 231, 255, 0.34);
-            background:
-                radial-gradient(circle at 90% 0%, rgba(110, 231, 255, 0.18), transparent 34%),
-                linear-gradient(180deg, rgba(255,255,255,0.1), rgba(255,255,255,0.04)),
-                rgba(12, 19, 35, 0.82);
-            box-shadow: 0 24px 64px rgba(79, 140, 255, 0.2);
-        }
-
-        .manual-card-kicker {
-            color: var(--quiet);
-            font-size: 0.82rem;
-            font-weight: 760;
-            margin-bottom: 0.48rem;
-        }
-
-        .manual-card-title {
-            color: var(--ink);
-            font-size: 1.3rem;
-            line-height: 1.18;
-            font-weight: 840;
-            margin-bottom: 0.68rem;
-        }
-
-        .manual-option {
-            padding: 0.55rem 0;
-            border-top: 1px solid rgba(255,255,255,0.08);
-        }
-
-        .manual-option-code {
-            color: var(--cyan);
-            font-size: 1.08rem;
-            font-weight: 860;
-        }
-
-        .manual-option-name {
-            margin-left: 0.25rem;
-            color: var(--ink);
-            font-size: 0.98rem;
-            font-weight: 760;
-        }
-
-        .manual-option-desc {
-            margin-top: 0.2rem;
-            color: var(--muted);
-            font-size: 0.87rem;
-            line-height: 1.45;
-            font-weight: 420;
-        }
-
-        .stButton > button {
-            min-height: 3.05rem;
-            border-radius: 999px;
-            border: 1px solid rgba(255, 255, 255, 0.14);
-            background:
-                radial-gradient(circle at 18% 18%, rgba(255,255,255,0.3), transparent 30%),
-                linear-gradient(135deg, #6ee7ff 0%, #4f8cff 48%, #a78bfa 100%);
-            color: #06111f;
-            font-weight: 760;
-            font-size: 1rem;
-            letter-spacing: 0;
-            box-shadow: 0 20px 52px rgba(79, 140, 255, 0.25), inset 0 1px 0 rgba(255,255,255,0.28);
-            transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
-        }
-
-        .stButton > button:hover {
-            background:
-                radial-gradient(circle at 18% 18%, rgba(255,255,255,0.34), transparent 30%),
-                linear-gradient(135deg, #93f1ff 0%, #5d96ff 50%, #b99cff 100%);
-            color: #06111f;
-            transform: translateY(-2px);
-            box-shadow: 0 26px 68px rgba(79, 140, 255, 0.34), inset 0 1px 0 rgba(255,255,255,0.32);
-        }
-
-        .stButton > button:focus {
-            color: #06111f;
-            box-shadow: 0 0 0 4px rgba(110, 231, 255, 0.16), 0 18px 36px rgba(79, 140, 255, 0.28);
-        }
-
-        .stButton > button,
-        .stButton > button[kind],
-        .stButton > button[data-testid^="stBaseButton"] {
-            font-family: "Noto Sans KR", "Space Grotesk", -apple-system,
-                BlinkMacSystemFont, sans-serif !important;
-            line-height: 1.15 !important;
-            white-space: nowrap !important;
-        }
-
-        .stButton > button *,
-        .stButton > button p,
-        .stButton > button span {
-            color: inherit !important;
-            opacity: 1 !important;
-            white-space: nowrap !important;
-        }
-
-        .stButton > button:not([kind="primary"]):not([data-testid="stBaseButton-primary"]),
-        .stButton > button[kind="secondary"],
-        .stButton > button[data-testid="stBaseButton-secondary"] {
-            min-height: 3.85rem !important;
-            border-radius: 20px !important;
-            border: 1px solid rgba(255, 255, 255, 0.24) !important;
-            background:
-                radial-gradient(circle at 18% 12%, rgba(255, 255, 255, 0.13), transparent 34%),
-                linear-gradient(145deg, rgba(17, 27, 48, 0.94), rgba(8, 14, 28, 0.86)) !important;
-            color: #ffffff !important;
-            font-size: 1rem !important;
-            font-weight: 780 !important;
-            text-shadow: 0 1px 12px rgba(0, 0, 0, 0.26) !important;
-            box-shadow:
-                0 18px 46px rgba(0, 0, 0, 0.24),
-                inset 0 1px 0 rgba(255,255,255,0.18) !important;
-            backdrop-filter: blur(18px) saturate(1.22) !important;
-            -webkit-backdrop-filter: blur(18px) saturate(1.22) !important;
-        }
-
-        .stButton > button:not([kind="primary"]):not([data-testid="stBaseButton-primary"]):hover,
-        .stButton > button[kind="secondary"]:hover,
-        .stButton > button[data-testid="stBaseButton-secondary"]:hover {
-            border-color: rgba(110, 231, 255, 0.38) !important;
-            background:
-                radial-gradient(circle at 18% 12%, rgba(110, 231, 255, 0.2), transparent 34%),
-                linear-gradient(145deg, rgba(19, 36, 65, 0.96), rgba(9, 18, 35, 0.9)) !important;
-            color: #ffffff !important;
-            transform: translateY(-3px) !important;
-            box-shadow:
-                0 24px 58px rgba(79, 140, 255, 0.2),
-                inset 0 1px 0 rgba(255,255,255,0.22) !important;
-        }
-
-        .stButton > button[kind="primary"],
-        .stButton > button[data-testid="stBaseButton-primary"] {
-            min-height: 3.85rem !important;
-            border-radius: 20px !important;
-            border: 1px solid rgba(210, 250, 255, 0.52) !important;
-            background:
-                radial-gradient(circle at 22% 18%, rgba(255,255,255,0.44), transparent 30%),
-                linear-gradient(135deg, rgba(124,236,255,0.86) 0%, rgba(91,152,255,0.74) 52%, rgba(170,140,255,0.7) 100%) !important;
-            color: #06111f !important;
-            font-size: 1rem !important;
-            font-weight: 860 !important;
-            box-shadow:
-                0 22px 58px rgba(79, 140, 255, 0.34),
-                inset 0 1px 0 rgba(255,255,255,0.4) !important;
-            backdrop-filter: blur(18px) saturate(1.25) !important;
-            -webkit-backdrop-filter: blur(18px) saturate(1.25) !important;
-        }
-
-        .stButton > button[kind="primary"]:hover,
-        .stButton > button[data-testid="stBaseButton-primary"]:hover {
-            color: #06111f !important;
-            transform: translateY(-3px) !important;
-            box-shadow:
-                0 28px 68px rgba(79, 140, 255, 0.42),
-                inset 0 1px 0 rgba(255,255,255,0.46) !important;
-        }
-
-        div[data-testid="column"] .stButton > button {
-            min-height: 4.15rem !important;
-            width: 100% !important;
-            padding: 0.85rem 0.9rem !important;
-        }
-
-        .stButton > button:disabled,
-        .stButton > button[disabled] {
-            border-color: rgba(255, 255, 255, 0.1) !important;
-            background:
-                linear-gradient(145deg, rgba(255,255,255,0.055), rgba(255,255,255,0.018)) !important;
-            color: rgba(223, 232, 246, 0.44) !important;
-            box-shadow: none !important;
-            opacity: 1 !important;
-            transform: none !important;
-        }
-
-        div[data-testid="stAlert"] {
-            max-width: 720px;
-            margin-left: auto;
-            margin-right: auto;
-            border-radius: 20px;
-        }
-
-        @media (max-width: 760px) {
-            .main .block-container {
-                padding-left: 1rem;
-                padding-right: 1rem;
-                padding-top: 0.35rem;
-                padding-bottom: 2rem;
-            }
-
-            .home-wrap {
-                min-height: 720px;
-                padding: 5.6rem 1rem 7.6rem;
-            }
-
-            .home-title {
-                margin-top: 0;
-                font-size: clamp(4.8rem, 23vw, 7rem);
-                line-height: 0.86;
-            }
-
-            .home-subtitle {
-                margin-top: 1.15rem;
-                font-size: clamp(0.82rem, 3.6vw, 1.25rem);
-                line-height: 1.08;
-            }
-
-            .home-copy {
-                max-width: 330px;
-                margin-top: 1.25rem;
-                font-size: 1rem;
-                line-height: 1.58;
-            }
-
-            .home-motto {
-                max-width: 330px;
-                margin: -4.7rem auto 1.2rem;
-                font-size: 1.12rem;
-                line-height: 1.54;
-            }
-
-            .orbital-frame {
-                width: 720px;
-                left: 50%;
-                top: 50%;
-            }
-
-            .mesh-chip {
-                display: none;
-            }
-
-            .node-a { width: 58px; height: 58px; left: 7%; top: 18%; }
-            .node-b { width: 72px; height: 72px; right: 6%; top: 22%; }
-            .node-c { width: 48px; height: 48px; left: 13%; bottom: 18%; }
-            .node-d { width: 62px; height: 62px; right: 13%; bottom: 17%; }
-
-            .start-zone {
-                margin-top: 0;
-                margin-bottom: 4rem;
-            }
-
-            .app-footer {
-                margin-top: 1.35rem;
-                padding-top: 1rem;
-                grid-template-columns: 1fr 1fr;
-                grid-template-areas:
-                    "center center"
-                    "signature slogan";
-                align-items: end;
-                row-gap: 1rem;
-            }
-
-            .footer-center {
-                grid-area: center;
-            }
-
-            .footer-logo-slot.left {
-                grid-area: signature;
-                justify-content: flex-start;
-            }
-
-            .footer-logo-slot.right {
-                grid-area: slogan;
-                justify-content: flex-end;
-            }
-
-            .footer-corner-logo.signature {
-                width: min(190px, 43vw);
-            }
-
-            .footer-corner-logo.slogan {
-                width: min(180px, 41vw);
-            }
-
-            .topbar {
-                margin-bottom: 1.3rem;
-                font-size: 0.82rem;
-            }
-
-            .choice-grid,
-            .endpoint-grid,
-            .manual-grid,
-            .percent-grid,
-            .personality-layout,
-            .score-grid,
-            .axis-guide-grid,
-            .type-detail-grid,
-            .nav-row {
-                grid-template-columns: 1fr;
-            }
-
-            .choice-card {
-                min-height: 0;
-                padding: 1.4rem;
-                border-radius: 22px;
-            }
-
-            .endpoint-card {
-                min-height: 0;
-                padding: 1.3rem;
-                border-radius: 22px;
-            }
-
-            .likert-guide {
-                font-size: 0.82rem;
-            }
-
-            .axis-guide-section {
-                margin-top: 2rem;
-            }
-
-            .axis-guide-card {
-                min-height: 0;
-            }
-
-            .type-detail-card {
-                min-height: 0;
-            }
-
-            .personality-heading {
-                align-items: flex-start;
-                gap: 0.85rem;
-            }
-
-            .personality-number {
-                width: 2.7rem;
-                height: 2.7rem;
-                font-size: 1.08rem;
-                border-width: 2px;
-            }
-
-            .personality-layout {
-                padding: 0.85rem;
-                border-radius: 22px;
-            }
-
-            .trait-panel,
-            .trait-summary {
-                padding: 1rem;
-            }
-
-            .question-title {
-                font-size: 2.35rem;
-            }
-
-            .manual-code-row {
-                gap: 0.55rem;
-            }
-
-            .manual-code-slot {
-                min-height: 3.8rem;
-                border-radius: 18px;
-                font-size: 1.7rem;
-            }
-
-            .manual-card {
-                min-height: 0;
-                padding: 1rem;
-                border-radius: 22px;
-            }
-        }
-        </style>
-        """,
-        unsafe_allow_html=True,
-    )
-
-    st.markdown(
-        """
-        <style>
-        @media (prefers-color-scheme: light) {
-            :root {
-                color-scheme: light;
-                --ink: #0c1728;
-                --muted: rgba(31, 48, 74, 0.68);
-                --quiet: rgba(31, 48, 74, 0.48);
-                --panel: rgba(255, 255, 255, 0.72);
-                --panel-strong: rgba(255, 255, 255, 0.92);
-                --line: rgba(20, 45, 82, 0.12);
-                --cyan: #0077c8;
-                --blue: #005bac;
-                --violet: #6252d8;
-                --lime: #43bf76;
-                --shadow: rgba(24, 54, 92, 0.16);
-            }
-
-            .stApp {
-                background:
-                    radial-gradient(circle at 14% -8%, rgba(0, 91, 172, 0.18), transparent 34%),
-                    radial-gradient(circle at 86% 4%, rgba(98, 82, 216, 0.12), transparent 32%),
-                    linear-gradient(180deg, #f8fbff 0%, #edf6ff 42%, #ffffff 100%);
-                color: var(--ink);
-            }
-
-            .home-wrap {
-                background:
-                    radial-gradient(circle at 50% 48%, rgba(0, 91, 172, 0.14), transparent 30%),
-                    radial-gradient(circle at 28% 28%, rgba(0, 119, 200, 0.16), transparent 36%),
-                    radial-gradient(circle at 74% 28%, rgba(98, 82, 216, 0.12), transparent 35%),
-                    linear-gradient(180deg, #f8fbff 0%, #edf6ff 52%, #ffffff 100%);
-            }
-
-            .home-wrap::before {
-                background:
-                    conic-gradient(from 138deg at 50% 50%, transparent 0deg, rgba(0, 119, 200, 0.14) 54deg, transparent 116deg, rgba(98, 82, 216, 0.12) 174deg, transparent 236deg, rgba(67, 191, 118, 0.1) 296deg, transparent 360deg);
-                opacity: 0.92;
-            }
-
-            .home-wrap::after {
-                background:
-                    linear-gradient(rgba(0,91,172,0.05) 1px, transparent 1px),
-                    linear-gradient(90deg, rgba(0,91,172,0.044) 1px, transparent 1px);
-                mask-image: linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.3) 18%, rgba(0,0,0,0.18) 72%, transparent 100%);
-                -webkit-mask-image: linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.3) 18%, rgba(0,0,0,0.18) 72%, transparent 100%);
-            }
-
-            .home-title {
-                background: linear-gradient(180deg, #06111f 0%, #005bac 54%, #6252d8 100%);
-                -webkit-background-clip: text;
-                background-clip: text;
-                filter: drop-shadow(0 28px 64px rgba(0, 91, 172, 0.18));
-            }
-
-            .home-subtitle {
-                color: rgba(12, 23, 40, 0.92);
-            }
-
-            .home-copy,
-            .home-motto,
-            .app-footer,
-            .footer-school {
-                color: rgba(31, 48, 74, 0.66);
-            }
-
-            .footer-credit {
-                color: rgba(12, 23, 40, 0.78);
-            }
-
-            .footer-motto {
-                color: rgba(31, 48, 74, 0.48);
-            }
-
-            .orbital-frame {
-                border-color: rgba(0, 91, 172, 0.16);
-                box-shadow:
-                    inset 0 0 70px rgba(0, 119, 200, 0.05),
-                    0 0 110px rgba(0, 91, 172, 0.08);
-            }
-
-            .data-ribbon {
-                background: linear-gradient(90deg, transparent, rgba(0, 119, 200, 0.4), rgba(98, 82, 216, 0.28), transparent);
-                box-shadow: 0 0 38px rgba(0, 91, 172, 0.18);
-            }
-
-            .signal-node,
-            .mesh-chip,
-            .topbar,
-            .endpoint-card,
-            .manual-card,
-            .manual-code-slot,
-            .percent-card,
-            .personality-layout,
-            .trait-panel,
-            .trait-summary,
-            .manual-trait-item,
-            .score-card,
-            .axis-guide-card,
-            .type-detail-card {
-                background:
-                    linear-gradient(145deg, rgba(255,255,255,0.82), rgba(255,255,255,0.44)) !important;
-                border-color: rgba(20, 45, 82, 0.12) !important;
-                box-shadow: 0 24px 70px rgba(24, 54, 92, 0.13) !important;
-            }
-
-            .topbar {
-                color: rgba(12, 23, 40, 0.84);
-            }
-
-            .progress-text {
-                color: rgba(31, 48, 74, 0.58);
-            }
-
-            .endpoint-card.right,
-            .manual-card.active,
-            .axis-guide-card.active,
-            .type-detail-card.active {
-                background:
-                    radial-gradient(circle at 96% 0%, rgba(98, 82, 216, 0.12), transparent 42%),
-                    linear-gradient(145deg, rgba(255,255,255,0.86), rgba(255,255,255,0.46)) !important;
-            }
-
-            .brand-text span {
-                color: rgba(31, 48, 74, 0.52) !important;
-            }
-
-            .brand-dot,
-            .choice-card.selected .choice-code,
-            .axis-guide-card.active .axis-guide-code {
-                color: #ffffff !important;
-                background: linear-gradient(135deg, #005bac, #0077c8) !important;
-            }
-
-            .progress-track,
-            .score-track {
-                background: rgba(20, 45, 82, 0.09);
-                box-shadow: inset 0 0 0 1px rgba(20, 45, 82, 0.06);
-            }
-
-            .choice-card,
-            .endpoint-card,
-            .manual-card,
-            .manual-code-slot,
-            .percent-card,
-            .personality-layout,
-            .trait-panel,
-            .trait-summary,
-            .manual-trait-item,
-            .score-card,
-            .axis-guide-card,
-            .type-detail-card {
-                backdrop-filter: blur(18px) saturate(1.08);
-                -webkit-backdrop-filter: blur(18px) saturate(1.08);
-            }
-
-            .personality-number {
-                background: rgba(255,255,255,0.7);
-            }
-
-            .story-copy {
-                color: rgba(31, 48, 74, 0.76);
-            }
-
-            .choice-code,
-            .endpoint-code,
-            .axis-guide-code {
-                background: rgba(0, 91, 172, 0.08);
-                color: var(--ink);
-            }
-
-            .choice-card.selected {
-                border-color: rgba(0, 91, 172, 0.22);
-                box-shadow: 0 24px 60px rgba(0, 91, 172, 0.16);
-                background:
-                    radial-gradient(circle at top right, rgba(0,119,200,0.12), transparent 38%),
-                    rgba(255,255,255,0.88);
-            }
-
-            .manual-code-slot.filled {
-                color: #ffffff !important;
-                background:
-                    radial-gradient(circle at 18% 18%, rgba(255,255,255,0.28), transparent 32%),
-                    linear-gradient(135deg, #005bac, #0077c8, #6252d8) !important;
-                border-color: rgba(0, 91, 172, 0.2) !important;
-            }
-
-            .likert-selected {
-                background: rgba(0, 91, 172, 0.08);
-                border-color: rgba(0, 91, 172, 0.14);
-                color: #005bac;
-            }
-
-            .stButton > button:not([kind="primary"]):not([data-testid="stBaseButton-primary"]),
-            .stButton > button[kind="secondary"],
-            .stButton > button[data-testid="stBaseButton-secondary"] {
-                border-color: rgba(20, 45, 82, 0.14) !important;
-                background:
-                    radial-gradient(circle at 18% 12%, rgba(255,255,255,0.9), transparent 34%),
-                    linear-gradient(145deg, rgba(255,255,255,0.76), rgba(255,255,255,0.38)) !important;
-                color: #0c1728 !important;
-                text-shadow: none !important;
-                box-shadow:
-                    0 18px 46px rgba(24, 54, 92, 0.12),
-                    inset 0 1px 0 rgba(255,255,255,0.65) !important;
-            }
-
-            .stButton > button:not([kind="primary"]):not([data-testid="stBaseButton-primary"]):hover,
-            .stButton > button[kind="secondary"]:hover,
-            .stButton > button[data-testid="stBaseButton-secondary"]:hover {
-                border-color: rgba(0, 91, 172, 0.28) !important;
-                background:
-                    radial-gradient(circle at 18% 12%, rgba(255,255,255,0.96), transparent 34%),
-                    linear-gradient(145deg, rgba(230,244,255,0.86), rgba(255,255,255,0.5)) !important;
-                color: #005bac !important;
-            }
-
-            .stButton > button[kind="primary"],
-            .stButton > button[data-testid="stBaseButton-primary"] {
-                color: #ffffff !important;
-                background:
-                    radial-gradient(circle at 22% 18%, rgba(255,255,255,0.32), transparent 30%),
-                    linear-gradient(135deg, #005bac 0%, #0077c8 54%, #6252d8 100%) !important;
-                box-shadow: 0 22px 58px rgba(0, 91, 172, 0.24), inset 0 1px 0 rgba(255,255,255,0.28) !important;
-            }
-
-            .stButton > button:disabled,
-            .stButton > button[disabled] {
-                border-color: rgba(20, 45, 82, 0.08) !important;
-                background: rgba(20, 45, 82, 0.045) !important;
-                color: rgba(31, 48, 74, 0.34) !important;
-            }
-        }
-        </style>
-        """,
-        unsafe_allow_html=True,
-    )
+    render_html(f"<style>{(STYLE_DIR / 'app.css').read_text(encoding='utf-8')}</style>")
 
 
 def render_home() -> None:
-    st.markdown(
-        f"""
-        <section class="home-wrap">
-            <div class="home-visual" aria-hidden="true">
-                <div class="orbital-frame"></div>
-                <div class="orbital-frame secondary"></div>
-                <div class="data-ribbon"></div>
-                <div class="data-ribbon alt"></div>
-                <div class="signal-node node-a"></div>
-                <div class="signal-node node-b"></div>
-                <div class="signal-node node-c"></div>
-                <div class="signal-node node-d"></div>
-                <div class="mesh-chip chip-left"></div>
-                <div class="mesh-chip chip-right"></div>
-            </div>
-            <div class="home-inner">
-                <div class="home-title">{APP_TITLE}</div>
-                <div class="home-subtitle">Mathematical Behavior Type Indicator</div>
-                <div class="home-copy">
-                    <span>수학을 대하는 나의 행동 유형이 무엇인지 알아보아요!</span>
-                    <span>나는 어떤 수학자와 비슷할까요?</span>
-                </div>
-            </div>
-        </section>
-        """,
-        unsafe_allow_html=True,
-    )
-    render_html('<div class="home-motto">수학으로 세상을 읽고, 교육으로 내일을 잇다.</div>')
-    st.markdown('<div class="start-zone">', unsafe_allow_html=True)
-    left_col, right_col = st.columns(2, gap="small")
-    with left_col:
-        if st.button("결과 입력하기", use_container_width=True, type="primary"):
-            st.session_state.screen = "input"
-            reset_manual_state()
-            rerun()
-    with right_col:
-        if st.button("테스트 하기", use_container_width=True, type="primary"):
-            st.session_state.screen = "quiz"
-            reset_quiz_state()
-            rerun()
-    st.markdown("</div>", unsafe_allow_html=True)
+    render_topbar("")
+    with st.container(key="home-hero"):
+        copy, visual = st.columns([5, 6], gap="large", vertical_alignment="center")
+        with copy:
+            render_html(
+                '''
+                <section class="home-intro">
+                    <h1 class="home-title">수학자 <span>MBTI</span></h1>
+                    <p class="home-copy">
+                        수학 문제를 만나면 나는 어떻게 생각할까요?<br>
+                        12개 질문으로 나와 닮은 수학자를 찾아보세요.
+                    </p>
+                </section>
+                '''
+            )
+            with st.container(key="home-actions"):
+                start, manual = st.columns(2, gap="small")
+                with start:
+                    if st.button("테스트 하기", type="primary", use_container_width=True):
+                        st.session_state.screen = "quiz"
+                        reset_quiz_state()
+                        rerun()
+                with manual:
+                    if st.button("결과 입력하기", use_container_width=True):
+                        st.session_state.screen = "input"
+                        reset_manual_state()
+                        rerun()
+        with visual:
+            image = base64.b64encode(HERO_IMAGE.read_bytes()).decode("ascii")
+            render_html(
+                '<figure class="home-visual">'
+                f'<img src="data:image/webp;base64,{image}" alt="" width="1320" height="990">'
+                '</figure>'
+            )
 
 
 def render_footer() -> None:
@@ -2530,20 +589,23 @@ def render_footer() -> None:
 
 
 def render_topbar(progress_label=None) -> None:
-    answered = answered_count()
     if progress_label is None:
-        progress_label = f"{answered}/{TOTAL_QUESTIONS}"
-    st.markdown(
-        f"""
-        <div class="topbar">
+        progress_label = f"응답 {answered_count()}/{TOTAL_QUESTIONS}"
+    label = (
+        f'<span class="progress-text">{escape(str(progress_label))}</span>'
+        if progress_label
+        else ""
+    )
+    render_html(
+        f'''
+        <header class="topbar">
             <div class="brand-mark">
-                <div class="brand-dot">M</div>
-                <div class="brand-text">{APP_TITLE} <span style="color:rgba(223,232,246,0.52);">{APP_SUBTITLE}</span></div>
+                <span class="brand-text">수학자 {APP_TITLE}</span>
+                <span class="brand-subtitle">{APP_SUBTITLE}</span>
             </div>
-            <div class="progress-text">{escape(str(progress_label))}</div>
-        </div>
-        """,
-        unsafe_allow_html=True,
+            {label}
+        </header>
+        '''
     )
 
 
@@ -2600,16 +662,17 @@ def render_manual_slots() -> None:
     )
 
 
-def render_manual_axis_card(index: int, left: str, right: str) -> None:
+def render_manual_axis_card(left: str, right: str) -> None:
     selected = st.session_state.manual_letters.get(pair_key(left, right), "")
     active_class = " active" if selected else ""
-    status = f"{selected} 선택됨" if selected else "선택 대기"
+    status = f"{selected} 선택됨" if selected else ""
     left_meta = AXIS_META[left]
     right_meta = AXIS_META[right]
-    st.markdown(
+    status_markup = f'<div class="manual-card-kicker">{escape(status)}</div>' if status else ""
+    render_html(
         f"""
         <div class="manual-card{active_class}">
-            <div class="manual-card-kicker">{index:02d} · {escape(status)}</div>
+            {status_markup}
             <div class="manual-card-title">
                 {escape(left_meta["label"])} / {escape(right_meta["label"])}
             </div>
@@ -2625,7 +688,6 @@ def render_manual_axis_card(index: int, left: str, right: str) -> None:
             </div>
         </div>
         """,
-        unsafe_allow_html=True,
     )
 
 
@@ -2639,66 +701,57 @@ def select_manual_letter(left: str, right: str, letter: str) -> None:
 def render_manual_input() -> None:
     progress_count = manual_answered_count()
     progress = progress_count / len(TYPE_AXIS_PAIRS) * 100
-
-    st.markdown('<main class="experience-shell">', unsafe_allow_html=True)
     render_topbar(f"입력 {progress_count}/{len(TYPE_AXIS_PAIRS)}")
-    st.markdown(
-        f"""
-        <section class="manual-stage">
-            {progress_bar_markup(progress, "manual_progress_previous")}
-            <h1 class="manual-title">결과 입력하기</h1>
-            <p class="manual-copy" style="text-align: center;">
-                네 개의 영역에서 알파벳을 하나씩 선택하여 결과를 확인해보세요!
-            </p>
-        </section>
-        """,
-        unsafe_allow_html=True,
-    )
-    render_manual_slots()
-    st.markdown('<div class="manual-card-spacer"></div>', unsafe_allow_html=True)
 
-    columns = st.columns(len(TYPE_AXIS_PAIRS), gap="small")
-    for index, (column, (left, right)) in enumerate(zip(columns, TYPE_AXIS_PAIRS), start=1):
-        selected = st.session_state.manual_letters.get(pair_key(left, right), "")
-        with column:
-            render_manual_axis_card(index, left, right)
-            left_col, right_col = st.columns(2, gap="small")
-            with left_col:
-                if st.button(
-                    left,
-                    key=f"manual_{left}{right}_{left}",
-                    use_container_width=True,
-                    type="primary" if selected == left else "secondary",
-                    help=f'{AXIS_META[left]["name"]} · {AXIS_META[left]["label"]}',
-                ):
-                    select_manual_letter(left, right, left)
-            with right_col:
-                if st.button(
-                    right,
-                    key=f"manual_{left}{right}_{right}",
-                    use_container_width=True,
-                    type="primary" if selected == right else "secondary",
-                    help=f'{AXIS_META[right]["name"]} · {AXIS_META[right]["label"]}',
-                ):
-                    select_manual_letter(left, right, right)
+    with st.container(key="manual-stage"):
+        render_html(
+            f'''
+            <section class="manual-stage">
+                {progress_bar_markup(progress, "manual_progress_previous")}
+                <h1 class="manual-title">결과 입력하기</h1>
+                <p class="manual-copy">
+                    네 개의 영역에서 알파벳을 하나씩 선택하여 결과를 확인해보세요!
+                </p>
+            </section>
+            '''
+        )
+        render_manual_slots()
 
-    col1, col2, col3 = st.columns(3)
-    with col1:
-        if st.button("선택 초기화", use_container_width=True):
-            reset_manual_state()
-            rerun()
-    with col2:
-        if st.button("테스트 하기", use_container_width=True):
-            st.session_state.screen = "quiz"
-            reset_quiz_state()
-            rerun()
-    with col3:
-        if st.button("홈으로", use_container_width=True):
-            st.session_state.screen = "home"
-            reset_manual_state()
-            rerun()
+        for row_start in range(0, len(TYPE_AXIS_PAIRS), 2):
+            pairs = TYPE_AXIS_PAIRS[row_start:row_start + 2]
+            columns = st.columns(len(pairs), gap="medium")
+            for column, (left, right) in zip(columns, pairs):
+                selected = st.session_state.manual_letters.get(pair_key(left, right), "")
+                with column:
+                    render_manual_axis_card(left, right)
+                    with st.container(key=f"manual-pair-{left}{right}"):
+                        for button_column, letter in zip(st.columns(2, gap="small"), (left, right)):
+                            with button_column:
+                                if st.button(
+                                    letter,
+                                    key=f"manual_{left}{right}_{letter}",
+                                    use_container_width=True,
+                                    type="primary" if selected == letter else "secondary",
+                                    help=f'{AXIS_META[letter]["name"]} · {AXIS_META[letter]["label"]}',
+                                ):
+                                    select_manual_letter(left, right, letter)
 
-    st.markdown("</main>", unsafe_allow_html=True)
+        with st.container(key="manual-nav"):
+            clear, quiz, home = st.columns(3, gap="small")
+            with clear:
+                if st.button("선택 초기화", use_container_width=True):
+                    reset_manual_state()
+                    rerun()
+            with quiz:
+                if st.button("테스트 하기", use_container_width=True):
+                    st.session_state.screen = "quiz"
+                    reset_quiz_state()
+                    rerun()
+            with home:
+                if st.button("홈으로", use_container_width=True):
+                    st.session_state.screen = "home"
+                    reset_manual_state()
+                    rerun()
 
 
 def render_manual_result() -> None:
@@ -2710,18 +763,7 @@ def render_manual_result() -> None:
     result = TYPE_DATA[type_code]
 
     render_topbar("입력 완료")
-    render_html(
-        f"""
-        <section class="result-hero">
-            <h1 class="result-title">입력한 수학 MBTI는 {escape(type_code)}</h1>
-            <p class="result-copy">
-                <span>{escape(result["person"])}처럼 수학을 바라보는 경향이 있습니다.</span>
-                <span>아래 카드는 앞면과 뒷면으로 결과를 보여줍니다.</span>
-            </p>
-        </section>
-        """,
-    )
-    render_flip_card(type_code, result)
+    render_result_header("입력한 수학 MBTI는", type_code, result)
     render_manual_trait_profile(type_code)
     render_axis_guide(type_code)
     render_type_descriptions(type_code)
@@ -2808,54 +850,54 @@ def advance_to_next_question() -> None:
 
 
 def render_quiz() -> None:
-    st.markdown('<main class="experience-shell quiz-shell">', unsafe_allow_html=True)
     render_topbar()
-
     index = st.session_state.current_question
     question = QUESTIONS[index]
     progress = (index + 1) / TOTAL_QUESTIONS * 100
-    st.markdown(
-        f"""
-        <section class="question-stage">
-            {progress_bar_markup(progress, "quiz_progress_previous")}
-            <div class="question-number">Question {index + 1:02d}</div>
-            <h1 class="question-title">{escape(question["question"])}</h1>
-        </section>
-        """,
-        unsafe_allow_html=True,
-    )
 
-    left_col, right_col = st.columns(2, gap="large")
-    with left_col:
-        render_endpoint_card(question, "left", "왼쪽 성향")
-    with right_col:
-        render_endpoint_card(question, "right", "오른쪽 성향")
+    with st.container(key="quiz-stage"):
+        render_html(
+            f'''
+            <section class="question-stage">
+                <div class="question-progress">
+                    <span class="question-number">질문 {index + 1} / {TOTAL_QUESTIONS}</span>
+                    {progress_bar_markup(progress, "quiz_progress_previous")}
+                </div>
+                <h1 class="question-title">{escape(question["question"])}</h1>
+            </section>
+            '''
+        )
 
-    render_likert_scale(question)
+        with st.container(key="quiz-endpoints"):
+            left_col, right_col = st.columns(2, gap="medium")
+            with left_col:
+                render_endpoint_card(question, "left", "왼쪽 성향")
+            with right_col:
+                render_endpoint_card(question, "right", "오른쪽 성향")
 
-    st.markdown('<div class="nav-row">', unsafe_allow_html=True)
-    previous_col, next_col = st.columns(2)
-    with previous_col:
-        if st.button("이전", use_container_width=True, disabled=index == 0):
-            st.session_state.current_question -= 1
-            rerun()
-    with next_col:
-        has_answer = question["id"] in st.session_state.answers
-        is_last = index == TOTAL_QUESTIONS - 1
-        label = "결과보기" if is_last else "다음"
-        if st.button(label, use_container_width=True, disabled=not has_answer):
-            if is_last:
-                missing = [item for item in QUESTIONS if item["id"] not in st.session_state.answers]
-                if missing:
-                    st.warning("아직 답하지 않은 문항이 있습니다.")
-                else:
-                    st.session_state.screen = "result"
-            else:
-                st.session_state.current_question += 1
-            rerun()
-    st.markdown("</div>", unsafe_allow_html=True)
+        with st.container(key="quiz-scale"):
+            render_likert_scale(question)
 
-    st.markdown("</main>", unsafe_allow_html=True)
+        with st.container(key="quiz-nav"):
+            previous_col, next_col = st.columns(2)
+            with previous_col:
+                if st.button("이전", use_container_width=True, disabled=index == 0):
+                    st.session_state.current_question -= 1
+                    rerun()
+            with next_col:
+                has_answer = question["id"] in st.session_state.answers
+                is_last = index == TOTAL_QUESTIONS - 1
+                label = "결과보기" if is_last else "다음"
+                if st.button(label, type="primary", use_container_width=True, disabled=not has_answer):
+                    if is_last:
+                        missing = [item for item in QUESTIONS if item["id"] not in st.session_state.answers]
+                        if missing:
+                            st.warning("아직 답하지 않은 문항이 있습니다.")
+                        else:
+                            st.session_state.screen = "result"
+                    else:
+                        st.session_state.current_question += 1
+                    rerun()
 
 
 def calculate_scores() -> dict:
@@ -2982,6 +1024,7 @@ def render_portrait_svg(type_code: str, result: dict) -> str:
     """
 
 
+@st.cache_data(show_spinner=False)
 def image_data_uri(type_code: str) -> str:
     image_file = TYPE_IMAGE_FILES.get(type_code)
     if not image_file:
@@ -2995,8 +1038,14 @@ def image_data_uri(type_code: str) -> str:
     if image_path is None:
         return ""
 
-    encoded = base64.b64encode(image_path.read_bytes()).decode("ascii")
-    return f"data:image/png;base64,{encoded}"
+    try:
+        with Image.open(image_path) as image, BytesIO() as output:
+            image.thumbnail((600, 800), Image.Resampling.LANCZOS)
+            image.save(output, format="WEBP", quality=85)
+            encoded = base64.b64encode(output.getvalue()).decode("ascii")
+    except OSError:
+        return ""
+    return f"data:image/webp;base64,{encoded}"
 
 
 def render_result_portrait(type_code: str, result: dict) -> str:
@@ -3015,334 +1064,82 @@ def render_result_portrait(type_code: str, result: dict) -> str:
     )
 
 
+def render_result_header(heading: str, type_code: str, result: dict) -> None:
+    with st.container(key="result-hero"):
+        intro, card = st.columns([5, 6], gap="large", vertical_alignment="center")
+        with intro:
+            render_html(
+                f'''
+                <section class="result-hero">
+                    <h1 class="result-title">
+                        {escape(heading)}
+                        <span>{escape(type_code)}</span>
+                    </h1>
+                    <p class="result-copy">{escape(result["description"])}</p>
+                </section>
+                '''
+            )
+        with card:
+            render_flip_card(type_code, result)
+
+
 def render_flip_card(type_code: str, result: dict) -> None:
     front_title = f"{type_code} [{result['pronunciation']}]"
-    portrait_markup = render_result_portrait(type_code, result)
-    portrait_accent = PORTRAIT_DATA.get(type_code, {}).get("accent", "#4f8cff")
-    accent_hex = portrait_accent.lstrip("#")
-    try:
-        accent_rgb = tuple(int(accent_hex[index:index + 2], 16) for index in (0, 2, 4))
-    except ValueError:
-        accent_rgb = (79, 140, 255)
-    portrait_accent_soft = f"rgba({accent_rgb[0]}, {accent_rgb[1]}, {accent_rgb[2]}, 0.22)"
-    light_card_css = """
-        @media (prefers-color-scheme: light) {
-            :root {
-                color-scheme: light;
-            }
-            .side {
-                border-color: rgba(20, 45, 82, 0.12);
-                box-shadow: 0 34px 94px rgba(24, 54, 92, 0.18);
-            }
-            .front {
-                color: var(--front-ink);
-                background: var(--front-bg);
-            }
-            .back {
-                color: #f6fbff;
-                background:
-                    radial-gradient(circle at 22% 15%, rgba(0, 119, 200, 0.32), transparent 32%),
-                    radial-gradient(circle at 80% 88%, rgba(98, 82, 216, 0.24), transparent 34%),
-                    linear-gradient(145deg, #0c1728, #173457 52%, #005bac);
-            }
-            .kicker {
-                color: var(--front-muted);
-            }
-            .type {
-                color: var(--front-ink);
-            }
-            .person {
-                color: var(--front-muted-strong);
-            }
-            .quote {
-                color: var(--front-ink);
-                text-shadow:
-                    0 1px 0 rgba(255,255,255,0.62),
-                    0 14px 34px rgba(68, 92, 132, 0.18);
-            }
-        }
-    """
-    card_html = f"""
+    portrait = render_result_portrait(type_code, result)
+    styles = (STYLE_DIR / "result-card.css").read_text(encoding="utf-8")
+    card_html = f'''
     <!doctype html>
     <html lang="ko">
     <head>
-    <meta charset="utf-8">
-    <style>
-        @import url("https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@400;500;600;700&display=swap");
-
-        :root {{
-            color-scheme: dark;
-            --card-accent: {portrait_accent};
-            --front-ink: #091528;
-            --front-muted: rgba(48, 63, 86, 0.62);
-            --front-muted-strong: rgba(48, 63, 86, 0.78);
-            --front-bg-top: #f8fbff;
-            --front-bg-mid: #e9f3ff;
-            --front-bg-bottom: #d7e8ff;
-            --portrait-edge: rgba(220, 234, 255, 0.96);
-            --front-bg:
-                radial-gradient(circle at 20% 10%, rgba(255,255,255,0.96), transparent 28%),
-                radial-gradient(circle at 82% 2%, {portrait_accent_soft}, transparent 34%),
-                linear-gradient(150deg, var(--front-bg-top) 0%, var(--front-bg-mid) 48%, var(--front-bg-bottom) 100%);
-        }}
-
-        * {{
-            box-sizing: border-box;
-        }}
-        body {{
-            margin: 0;
-            min-height: 600px;
-            display: grid;
-            place-items: center;
-            background: transparent;
-            font-family: "Space Grotesk", "Noto Sans KR", -apple-system,
-                BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
-        }}
-        .scene {{
-            width: min(420px, 92vw);
-            height: 560px;
-            perspective: 1300px;
-        }}
-        .card {{
-            position: relative;
-            width: 100%;
-            height: 100%;
-            padding: 0;
-            border: 0;
-            background: transparent;
-            cursor: pointer;
-            text-align: left;
-            font: inherit;
-            transform-style: preserve-3d;
-            transition: transform 0.78s cubic-bezier(.2,.75,.2,1);
-        }}
-        .card.is-flipped {{
-            transform: rotateY(180deg);
-        }}
-        .card:focus-visible {{
-            outline: 4px solid rgba(110, 231, 255, 0.34);
-            outline-offset: 8px;
-            border-radius: 34px;
-        }}
-        .side {{
-            position: absolute;
-            inset: 0;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-            overflow: hidden;
-            backface-visibility: hidden;
-            border-radius: 34px;
-            border: 1px solid rgba(255, 255, 255, 0.13);
-            box-shadow: 0 34px 100px rgba(0, 0, 0, 0.42);
-        }}
-        .front {{
-            padding: 2rem;
-            color: var(--front-ink);
-            background: var(--front-bg);
-        }}
-        .portrait-wrap {{
-            position: absolute;
-            left: 50%;
-            top: 53%;
-            z-index: 1;
-            width: min(342px, 82vw);
-            height: 386px;
-            transform: translate(-50%, -50%);
-            display: grid;
-            place-items: center;
-            pointer-events: none;
-            overflow: hidden;
-            border-radius: 30px;
-            border: 0;
-            background:
-                radial-gradient(circle at 50% 42%, rgba(255,255,255,0.34), transparent 42%),
-                linear-gradient(160deg, var(--front-bg-mid), var(--front-bg-bottom));
-            box-shadow:
-                0 24px 58px rgba(72, 104, 158, 0.16),
-                inset 0 0 38px rgba(255,255,255,0.48);
-            isolation: isolate;
-        }}
-        .portrait-wrap::after {{
-            content: "";
-            position: absolute;
-            inset: -2px;
-            z-index: 2;
-            pointer-events: none;
-            border-radius: 32px;
-            box-shadow:
-                inset 0 0 36px 32px var(--portrait-edge),
-                inset 0 -34px 46px 14px var(--front-bg-bottom),
-                inset 0 28px 42px 8px rgba(248,251,255,0.74);
-        }}
-        .portrait-image,
-        .portrait-svg {{
-            width: 100%;
-            height: 100%;
-            display: block;
-        }}
-        .portrait-image {{
-            object-fit: cover;
-            object-position: center top;
-            border-radius: 30px;
-            filter: saturate(1.02) contrast(1.01);
-        }}
-        .portrait-missing {{
-            width: 100%;
-            height: 100%;
-            display: grid;
-            place-items: center;
-            gap: 0.4rem;
-            padding: 1.2rem;
-            text-align: center;
-            color: #f6fbff;
-            background: rgba(239, 68, 68, 0.22);
-            font-family: "Noto Sans KR", sans-serif;
-            line-height: 1.45;
-        }}
-        .portrait-missing strong,
-        .portrait-missing span {{
-            display: block;
-        }}
-        .portrait-missing span {{
-            color: rgba(255,255,255,0.72);
-            font-size: 0.88rem;
-            word-break: break-all;
-        }}
-        .back {{
-            padding: 1.7rem;
-            transform: rotateY(180deg);
-            color: #f6fbff;
-            background:
-                radial-gradient(circle at 22% 15%, rgba(110, 231, 255, 0.24), transparent 32%),
-                radial-gradient(circle at 80% 88%, rgba(167, 139, 250, 0.22), transparent 34%),
-                linear-gradient(145deg, #070b16, #111a2e 52%, #18243a);
-        }}
-        .kicker {{
-            position: relative;
-            z-index: 2;
-            color: var(--front-muted);
-            font-size: 0.92rem;
-            font-weight: 760;
-        }}
-        .type {{
-            position: relative;
-            z-index: 2;
-            margin-top: 0.35rem;
-            color: var(--front-ink);
-            font-size: 2.35rem;
-            line-height: 1;
-            font-weight: 860;
-        }}
-        .person {{
-            position: relative;
-            z-index: 2;
-            color: var(--front-muted-strong);
-            font-size: 1.18rem;
-            font-weight: 720;
-            margin-top: 0.6rem;
-        }}
-        .quote {{
-            position: relative;
-            z-index: 3;
-            margin-top: auto;
-            padding-top: 16rem;
-            color: var(--front-ink);
-            font-size: clamp(1.24rem, 4.5vw, 1.48rem);
-            line-height: 1.28;
-            font-weight: 820;
-            text-shadow:
-                0 1px 0 rgba(255,255,255,0.62),
-                0 14px 34px rgba(68, 92, 132, 0.18);
-            word-break: keep-all;
-            overflow-wrap: normal;
-            text-wrap: balance;
-            line-break: strict;
-        }}
-        .back-title {{
-            font-size: 1.82rem;
-            line-height: 1.08;
-            font-weight: 840;
-        }}
-        .back-code {{
-            color: rgba(255,255,255,0.64);
-            font-size: 0.95rem;
-            font-weight: 720;
-            margin-bottom: 0.58rem;
-        }}
-        .info-block {{
-            padding: 0.95rem;
-            border-radius: 18px;
-            background: rgba(255,255,255,0.075);
-            border: 1px solid rgba(255,255,255,0.12);
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
-            margin-top: 0.72rem;
-        }}
-        .info-label {{
-            color: rgba(255,255,255,0.62);
-            font-size: 0.82rem;
-            font-weight: 760;
-            margin-bottom: 0.36rem;
-        }}
-        .info-text {{
-            color: rgba(255,255,255,0.94);
-            font-size: 0.92rem;
-            line-height: 1.46;
-            font-weight: 560;
-            word-break: keep-all;
-            line-break: strict;
-        }}
-        .number {{
-            align-self: flex-start;
-            padding: 0.52rem 0.85rem;
-            border-radius: 999px;
-            color: rgba(255,255,255,0.9);
-            background: rgba(255,255,255,0.13);
-            font-size: 0.92rem;
-            font-weight: 780;
-        }}
-        @media (prefers-reduced-motion: reduce) {{
-            .card {{
-                transition: none;
-            }}
-        }}
-        {light_card_css}
-    </style>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>수학자 결과 카드</title>
+        <style>{styles}</style>
     </head>
     <body>
         <div class="scene">
-            <button class="card" type="button" aria-label="결과 카드 뒤집기" onclick="this.classList.toggle('is-flipped')">
-                <section class="side front">
-                    <div>
-                        <div class="kicker">Mathematics Behavior Type Indicator</div>
-                        <div class="type">{escape(front_title)}</div>
-                        <div class="person">{escape(result["person"])}</div>
+            <div class="card" id="result-card">
+                <section class="side front" id="card-front" aria-label="카드 앞면">
+                    <div class="portrait-wrap">{portrait}</div>
+                    <div class="portrait-copy">
+                        <p class="kicker">나와 닮은 수학자</p>
+                        <h2>{escape(result["person"])}</h2>
+                        <p class="portrait-code">{escape(front_title)}</p>
+                        <blockquote>“{escape(result["quote"])}”</blockquote>
                     </div>
-                    <div class="portrait-wrap">{portrait_markup}</div>
-                    <div class="quote">“{escape(result["quote"])}”</div>
                 </section>
-                <section class="side back">
-                    <div>
-                        <div class="back-code">{escape(front_title)}</div>
-                        <div class="back-title">{escape(result["person"])}</div>
-                        <div class="info-block">
-                            <div class="info-label">성향</div>
-                            <div class="info-text">{escape(result["tendency"])}</div>
-                        </div>
-                        <div class="info-block">
-                            <div class="info-label">업적</div>
-                            <div class="info-text">{escape(result["achievement"])}</div>
-                        </div>
-                    </div>
-                    <div class="number">Card {result["number"]:02d}</div>
+                <section class="side back" id="card-back" aria-label="카드 뒷면" aria-hidden="true">
+                    <h2>{escape(result["person"])}</h2>
+                    <dl>
+                        <dt>성향</dt>
+                        <dd>{escape(result["tendency"])}</dd>
+                        <dt>대표 업적</dt>
+                        <dd>{escape(result["achievement"])}</dd>
+                    </dl>
                 </section>
-            </button>
+            </div>
+            <button type="button" aria-controls="card-back" aria-expanded="false">성향과 업적 보기</button>
         </div>
+        <script>
+            // The last input may have been below the result heading on a phone.
+            const appMain = window.frameElement?.closest('[data-testid="stMain"]');
+            if (appMain) appMain.scrollTop = 0;
+            const button = document.querySelector("button");
+            const card = document.getElementById("result-card");
+            const front = document.getElementById("card-front");
+            const back = document.getElementById("card-back");
+            button.addEventListener("click", () => {{
+                const flipped = card.classList.toggle("is-flipped");
+                front.setAttribute("aria-hidden", String(flipped));
+                back.setAttribute("aria-hidden", String(!flipped));
+                button.setAttribute("aria-expanded", String(flipped));
+                button.textContent = flipped ? "초상으로 돌아가기" : "성향과 업적 보기";
+            }});
+        </script>
     </body>
     </html>
-    """
-    components.html(card_html, height=620, scrolling=False)
+    '''
+    components.html(card_html, height=410, scrolling=False)
 
 
 def render_score_cards(scores: dict) -> None:
@@ -3385,7 +1182,7 @@ def percentage_pair(scores: dict, left: str, right: str) -> tuple:
 
 
 def render_percentage_bars(scores: dict, type_code: str) -> None:
-    axis_colors = ["#3fa0bb", "#e5ad29", "#36a873", "#8b63a6"]
+    axis_colors = ["#576b51", "#8b6546", "#4e6c68", "#775d73"]
     rows = []
     for index, (left, right) in enumerate(TYPE_AXIS_PAIRS):
         left_percent, right_percent = percentage_pair(scores, left, right)
@@ -3410,17 +1207,10 @@ def render_percentage_bars(scores: dict, type_code: str) -> None:
         )
 
     result = TYPE_DATA[type_code]
-    data_uri = image_data_uri(type_code)
-    image_markup = (
-        f'<img class="trait-summary-image" src="{data_uri}" alt="{escape(result["person"])} 결과 이미지">'
-        if data_uri
-        else ""
-    )
     render_html(
         f"""
         <section class="personality-section">
             <div class="personality-heading">
-                <div class="personality-number">1</div>
                 <h2 class="personality-title">성격 특성</h2>
             </div>
             <div class="personality-layout">
@@ -3428,15 +1218,12 @@ def render_percentage_bars(scores: dict, type_code: str) -> None:
                     {''.join(rows)}
                 </div>
                 <aside class="trait-summary">
-                    {image_markup}
                     <div class="trait-summary-kicker">당신의 성격 유형:</div>
                     <div class="trait-summary-title">{escape(result["person"])}</div>
                     <div class="trait-summary-code">{escape(type_code)} [{escape(result["pronunciation"])}]</div>
-                    <div class="trait-summary-desc">{escape(result["description"])}</div>
                 </aside>
             </div>
             <div class="story-copy">
-                <p>{escape(result["description"])}</p>
                 <p>{escape(result["tendency"])} 성향이 두드러지며, {escape(result["person"])}의 대표 업적인 {escape(result["achievement"])}처럼 수학적 사고를 자신만의 방식으로 펼쳐 나갈 수 있습니다.</p>
             </div>
         </section>
@@ -3446,12 +1233,6 @@ def render_percentage_bars(scores: dict, type_code: str) -> None:
 
 def render_manual_trait_profile(type_code: str) -> None:
     result = TYPE_DATA[type_code]
-    data_uri = image_data_uri(type_code)
-    image_markup = (
-        f'<img class="trait-summary-image" src="{data_uri}" alt="{escape(result["person"])} 결과 이미지">'
-        if data_uri
-        else ""
-    )
     trait_items = []
     for letter in type_code:
         meta = AXIS_META[letter]
@@ -3468,7 +1249,6 @@ def render_manual_trait_profile(type_code: str) -> None:
         f"""
         <section class="personality-section">
             <div class="personality-heading">
-                <div class="personality-number">1</div>
                 <h2 class="personality-title">성격 특성</h2>
             </div>
             <div class="personality-layout">
@@ -3476,15 +1256,12 @@ def render_manual_trait_profile(type_code: str) -> None:
                     {''.join(trait_items)}
                 </div>
                 <aside class="trait-summary">
-                    {image_markup}
                     <div class="trait-summary-kicker">당신의 성격 유형:</div>
                     <div class="trait-summary-title">{escape(result["person"])}</div>
                     <div class="trait-summary-code">{escape(type_code)} [{escape(result["pronunciation"])}]</div>
-                    <div class="trait-summary-desc">{escape(result["description"])}</div>
                 </aside>
             </div>
             <div class="story-copy">
-                <p>{escape(result["description"])}</p>
                 <p>{escape(result["tendency"])} 성향이 조합된 유형입니다. 대표적으로 {escape(result["person"])}의 {escape(result["achievement"])}처럼, 자신에게 맞는 방식으로 수학적 사고를 발전시킬 수 있습니다.</p>
             </div>
         </section>
@@ -3578,18 +1355,7 @@ def render_result() -> None:
     result = TYPE_DATA[type_code]
 
     render_topbar()
-    render_html(
-        f"""
-        <section class="result-hero">
-            <h1 class="result-title">당신의 수학 MBTI는 {escape(type_code)}</h1>
-            <p class="result-copy">
-                <span>{escape(result["person"])}처럼 수학을 바라보는 경향이 있습니다.</span>
-                <span>아래 카드는 앞면과 뒷면으로 결과를 보여줍니다.</span>
-            </p>
-        </section>
-        """,
-    )
-    render_flip_card(type_code, result)
+    render_result_header("당신의 수학 MBTI는", type_code, result)
     render_percentage_bars(scores, type_code)
     render_axis_guide(type_code)
     render_type_descriptions(type_code)
