@@ -207,7 +207,8 @@
 .question-title::before, .manual-title::before { margin-bottom: .8rem; }
 .stApp .stHtml .question-title { font-size: clamp(1.65rem, 4vw, 3rem); }
 .endpoint-card {
-    height: 100%;
+    flex: 1;
+    min-width: 0;
     padding: clamp(.83rem, 2.2vw, 1.4rem);
     border: 1px solid #dcd1bf;
     border-radius: .42rem;
@@ -215,14 +216,22 @@
     animation: enter .42s var(--ease-out) both;
 }
 .endpoint-card.right { background: #e9eae0; border-color: #d2d7c8; }
-.st-key-quiz-endpoints [data-testid="stColumn"] > [data-testid="stVerticalBlock"],
-.st-key-quiz-endpoints [data-testid="stColumn"] :is([data-testid="stElementContainer"], .stMarkdown, [data-testid="stMarkdownContainer"]) { height: 100%; }
+.st-key-quiz-endpoints [data-testid="stHorizontalBlock"] { align-items: stretch; }
+.st-key-quiz-endpoints [data-testid="stColumn"],
+.st-key-quiz-endpoints [data-testid="stColumn"] :is([data-testid="stVerticalBlock"], [data-testid="stElementContainer"], .stMarkdown, [data-testid="stMarkdownContainer"]) {
+    display: flex;
+    flex-direction: column;
+}
+.st-key-quiz-endpoints [data-testid="stColumn"] :is([data-testid="stVerticalBlock"], [data-testid="stElementContainer"], .stMarkdown, [data-testid="stMarkdownContainer"]) {
+    flex: 1;
+}
 .endpoint-topline { display: flex; align-items: baseline; gap: .55rem; color: var(--clay); }
 .endpoint-card.right .endpoint-topline { color: var(--sage); }
 .endpoint-code { font: 700 1.5rem/1.2 var(--serif); }
 .endpoint-side { font-size: .73rem; font-weight: 700; }
 .endpoint-title { margin: .65rem 0 .25rem; font-size: clamp(.97rem, 1.7vw, 1.15rem); font-weight: 750; line-height: 1.35; }
 .endpoint-body, .manual-option-desc { color: var(--muted); font-size: .9rem; line-height: 1.62; }
+.st-key-quiz-scale { padding-block-start: clamp(1.25rem, 2.1vw, 2rem); }
 .likert-selected { color: var(--sage-dark); font-size: .86rem; }
 .st-key-quiz-nav, .st-key-manual-nav { border-top: 1px solid var(--line); margin-top: .25rem; padding-top: .9rem; }
 .st-key-quiz-nav .stButton { max-width: 8.5rem; }
