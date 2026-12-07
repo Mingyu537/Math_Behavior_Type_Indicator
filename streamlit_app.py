@@ -717,10 +717,9 @@ def render_manual_input() -> None:
         )
         render_manual_slots()
 
-        for row_start in range(0, len(TYPE_AXIS_PAIRS), 2):
-            pairs = TYPE_AXIS_PAIRS[row_start:row_start + 2]
-            columns = st.columns(len(pairs), gap="medium")
-            for column, (left, right) in zip(columns, pairs):
+        with st.container(key="manual-axes"):
+            columns = st.columns(len(TYPE_AXIS_PAIRS), gap="medium")
+            for column, (left, right) in zip(columns, TYPE_AXIS_PAIRS):
                 selected = st.session_state.manual_letters.get(pair_key(left, right), "")
                 with column:
                     render_manual_axis_card(left, right)
